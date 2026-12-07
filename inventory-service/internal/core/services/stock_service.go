@@ -2,9 +2,11 @@ package services
 
 import (
 	"context"
+	"time"
 
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/domain"
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/ports"
+	"github.com/Holarbtw/homestock-backend/pkg/apperrors"
 	"github.com/Holarbtw/homestock-backend/pkg/quantity"
 	"github.com/google/uuid"
 )
@@ -34,6 +36,43 @@ func NewStockService(
 		idempotencyRepo: idempotencyRepo,
 		stockRepo:       stockRepo,
 	}
+}
+
+func (s *StockService) UpdateBatchPurchaseDate(
+	ctx context.Context,
+	userID uuid.UUID,
+	input *ports.UpdateBatchPurchaseDateInput,
+) (*domain.Batch, error) {
+	if input == nil || !input.PurchasedOn.Set {
+		return nil, apperrors.ErrInvalidRequest
+	}
+	purchasedOn := input.PurchasedOn.Value
+	if err := validatePurchaseDate(purchasedOn, time.Now()); err != nil {
+		return nil, err
+	}
+
+	space, err := s.spaceRepo.GetByOwnerUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	var batch *domain.Batch
+	err = s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
+		if _, err := s.itemRepo.GetByIDForUpdate(txCtx, space.ID, input.ItemID); err != nil {
+			return err
+		}
+
+		updated, err := s.batchRepo.UpdatePurchaseDate(txCtx, space.ID, input.ItemID, input.BatchID, purchasedOn)
+		if err != nil {
+			return err
+		}
+		batch = updated
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return batch, nil
 }
 
 func (s *StockService) Replenish(

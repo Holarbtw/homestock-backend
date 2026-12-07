@@ -62,6 +62,10 @@ type DecreaseBatchRequest struct {
 	Quantity string `json:"quantity" validate:"required" example:"100.000"`
 }
 
+type UpdateBatchPurchaseDateRequest struct {
+	PurchasedOn json.RawMessage `json:"purchased_on" swaggertype:"string" format:"date" validate:"required" extensions:"x-nullable" example:"2026-11-07"`
+}
+
 type UpdateItemRequest struct {
 	Name            json.RawMessage `json:"name" swaggertype:"string" example:"Молоко 930 мл"`
 	Brand           json.RawMessage `json:"brand,omitempty" swaggertype:"string" extensions:"x-nullable" example:"Простоквашино"`
