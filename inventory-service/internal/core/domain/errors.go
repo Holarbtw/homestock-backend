@@ -19,6 +19,11 @@ var (
 		StatusCode: http.StatusNotFound,
 		Msg:        "Inventory item not found",
 	}
+	ErrBatchNotFound = &apperrors.CustomError{
+		Code:       "BATCH_NOT_FOUND",
+		StatusCode: http.StatusNotFound,
+		Msg:        "Inventory batch not found",
+	}
 
 	ErrSpaceNotFound = &apperrors.CustomError{
 		Code:       "SPACE_NOT_FOUND",

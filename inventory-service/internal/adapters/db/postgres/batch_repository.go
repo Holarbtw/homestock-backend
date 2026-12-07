@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/domain"
@@ -60,6 +61,27 @@ func (r *BatchRepository) Create(ctx context.Context, batch domain.Batch) (*doma
 	return toDomainBatch(&created)
 }
 
+func (r *BatchRepository) GetByID(ctx context.Context, spaceID, itemID, batchID uuid.UUID) (*domain.Batch, error) {
+	query := `
+		select ` + batchColumns + `
+		from batches
+		where space_id = $1 and item_id = $2 and id = $3
+	`
+	rows, err := r.getExecutor(ctx).Query(ctx, query, spaceID, itemID, batchID)
+	if err != nil {
+		return nil, apperrors.MapPgError(err, nil)
+	}
+
+	record, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[batchDB])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrBatchNotFound
+	}
+	if err != nil {
+		return nil, apperrors.MapPgError(err, nil)
+	}
+	return toDomainBatch(&record)
+}
+
 func (r *BatchRepository) ListByItem(ctx context.Context, spaceID, itemID uuid.UUID) ([]domain.Batch, error) {
 	query := `
 		select ` + batchColumns + `
@@ -107,4 +129,24 @@ func (r *BatchRepository) GetTotalQuantity(ctx context.Context, spaceID, itemID 
 	}
 
 	return *total, nil
+}
+
+func (r *BatchRepository) Decrease(ctx context.Context, batch domain.Batch) (*domain.Batch, error) {
+	query := `
+		update batches
+		set remaining_quantity = $1
+		where space_id = $2 and id = $3 and item_id = $4
+		returning ` + batchColumns
+
+	rows, err := r.getExecutor(ctx).Query(ctx, query, batch.RemainingQuantity.String(), batch.SpaceID, batch.ID, batch.ItemID)
+	if err != nil {
+		return nil, apperrors.MapPgError(err, batchConstraintMap)
+	}
+
+	created, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[batchDB])
+	if err != nil {
+		return nil, apperrors.MapPgError(err, batchConstraintMap)
+	}
+
+	return toDomainBatch(&created)
 }

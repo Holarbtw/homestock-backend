@@ -16,19 +16,19 @@ func reserveOrLoadResult(
 	spaceID uuid.UUID,
 	idempotencyKey string,
 	fingerprint Fingerprint,
-) (*ports.IdempotencyResult, error){
+) (*ports.IdempotencyResult, error) {
 	reserved, err := idempotencyRepo.TryReserve(ctx, spaceID, idempotencyKey, string(fingerprint.Command), fingerprint.Hash)
 	if err != nil {
 		return nil, err
-	}	
+	}
 
-	if !reserved{
+	if !reserved {
 		record, err := idempotencyRepo.GetByKey(ctx, spaceID, idempotencyKey)
 		if err != nil {
 			return nil, err
 		}
 
-		if record.Result == nil{
+		if record.Result == nil {
 			return nil, apperrors.ErrInternalServer.WithInternal(fmt.Errorf(
 				"idempotency record has no saved result: space_id=%s request_key=%q command=%s",
 				record.SpaceID, record.RequestKey, record.CommandType,
