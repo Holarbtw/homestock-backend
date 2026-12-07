@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/domain"
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/ports"
@@ -27,16 +28,22 @@ func NewStockOperationRepository(pool *pgxpool.Pool) *StockOperationRepository {
 	return &StockOperationRepository{pool: pool}
 }
 
-func (r *StockOperationRepository) CreateReplenishment(ctx context.Context, batch *domain.Batch, actorUserID uuid.UUID) (*domain.StockOperation, error) {
-	if batch == nil {
+func (r *StockOperationRepository) Create(ctx context.Context, operation *domain.StockOperation) (*domain.StockOperation, error) {
+	if operation == nil {
 		return nil, apperrors.ErrInternalServer.WithInternal(
-			errors.New("replenishment creation requires a batch"),
+			errors.New("creation requires operation"),
+		)
+	}
+
+	if len(operation.Lines) == 0 {
+		return nil, apperrors.ErrInternalServer.WithInternal(
+			errors.New("creation requires lines to insert"),
 		)
 	}
 	tx, ok := pkgPostgres.GetExecutor(ctx, r.pool).(pgx.Tx)
 	if !ok {
 		return nil, apperrors.ErrInternalServer.WithInternal(
-			errors.New("replenishment creation requires WithinTransaction context"),
+			errors.New("operation creation requires WithinTransaction context"),
 		)
 	}
 
@@ -46,7 +53,7 @@ func (r *StockOperationRepository) CreateReplenishment(ctx context.Context, batc
 		returning id, space_id, item_id, actor_user_id, type, quantity::text as quantity, occurred_at
 	`
 	rows, err := tx.Query(ctx, insertOperation,
-		batch.SpaceID, batch.ItemID, actorUserID, string(domain.Replenish), batch.RemainingQuantity.String(),
+		operation.SpaceID, operation.ItemID, operation.ActorUserID, operation.Type, operation.Quantity.String(),
 	)
 	if err != nil {
 		return nil, apperrors.MapPgError(err, stockOperationConstraintMap)
@@ -60,20 +67,52 @@ func (r *StockOperationRepository) CreateReplenishment(ctx context.Context, batc
 		return nil, err
 	}
 
-	const insertLine = `
+	const insertLines = `
 		insert into stock_operation_lines (space_id, operation_id, item_id, batch_id, quantity)
-		values ($1, $2, $3, $4, $5)
+		select $1::uuid, $2::uuid, $3::uuid, line.batch_id, line.quantity::numeric
+		from unnest($4::uuid[], $5::text[]) as line(batch_id, quantity)
 	`
-	line := domain.StockOperationLine{
-		SpaceID:     created.SpaceID,
-		OperationID: created.ID,
-		ItemID:      created.ItemID,
-		BatchID:     batch.ID,
-		Quantity:    created.Quantity,
+	batchIDs := make([]uuid.UUID, 0, len(operation.Lines))
+	quantities := make([]string, 0, len(operation.Lines))
+
+	for _, line := range operation.Lines {
+		batchIDs = append(batchIDs, line.BatchID)
+		quantities = append(quantities, line.Quantity.String())
 	}
-	if _, err := tx.Exec(ctx, insertLine, line.SpaceID, line.OperationID, line.ItemID, line.BatchID, line.Quantity.String()); err != nil {
+
+	_, err = tx.Exec(ctx, insertLines, created.SpaceID, created.ID, created.ItemID, batchIDs, quantities)
+	if err != nil {
 		return nil, apperrors.MapPgError(err, nil)
 	}
-	created.Lines = []domain.StockOperationLine{line}
+	created.Lines = slices.Clone(operation.Lines)
+	for i := range created.Lines {
+		created.Lines[i].OperationID = created.ID
+		created.Lines[i].SpaceID = created.SpaceID
+		created.Lines[i].ItemID = created.ItemID
+	}
+
 	return created, nil
+}
+
+func (r *StockOperationRepository) CreateReplenishment(ctx context.Context, batch *domain.Batch, actorUserID uuid.UUID) (*domain.StockOperation, error) {
+	if batch == nil {
+		return nil, apperrors.ErrInternalServer.WithInternal(
+			errors.New("replenishment creation requires a batch"),
+		)
+	}
+	operation := domain.StockOperation{
+		SpaceID:     batch.SpaceID,
+		ItemID:      batch.ItemID,
+		ActorUserID: actorUserID,
+		Type:        domain.Replenish,
+		Quantity:    batch.RemainingQuantity,
+		Lines: []domain.StockOperationLine{
+			{
+				BatchID:  batch.ID,
+				Quantity: batch.RemainingQuantity,
+			},
+		},
+	}
+
+	return r.Create(ctx, &operation)
 }

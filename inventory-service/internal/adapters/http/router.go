@@ -39,6 +39,7 @@ func NewRouter(
 		r.Patch("/items/{item_id}", itemHandler.UpdateItem)
 		r.Delete("/items/{item_id}", itemHandler.DeleteItem)
 		r.Post("/items/{item_id}/batches", stockHandler.Replenish)
+		r.Post("/items/{item_id}/batches/{batch_id}/operations", stockHandler.DecreaseBatch)
 		r.Get("/catalog/product/{gtin}", catalogSearchHandler.FindByGTIN)
 	})
 
