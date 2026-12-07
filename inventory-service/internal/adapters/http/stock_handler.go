@@ -105,6 +105,72 @@ func (h *StockHandler) Replenish(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// @Summary Update a batch purchase date
+// @Description Send purchased_on as YYYY-MM-DD using today's date or an earlier date. Send null to clear the date.
+// @Tags Items
+// @Security ApiKeyAuth
+// @Accept json
+// @Produce json
+// @Param item_id path string true "Item UUID" format(uuid)
+// @Param batch_id path string true "Batch UUID" format(uuid)
+// @Param input body UpdateBatchPurchaseDateRequest true "Purchase date"
+// @Success 200 {object} DataResponse[BatchResponse]
+// @Failure 400 {object} apperrors.CustomError "INVALID_REQUEST, INVALID_DATE, PURCHASE_DATE_IN_FUTURE"
+// @Failure 401 {object} apperrors.CustomError "UNAUTHORIZED, INVALID_TOKEN"
+// @Failure 404 {object} apperrors.CustomError "ITEM_NOT_FOUND, BATCH_NOT_FOUND, SPACE_NOT_FOUND"
+// @Failure 415 {object} apperrors.CustomError "UNSUPPORTED_MEDIA_TYPE"
+// @Failure 500 {object} apperrors.CustomError "INTERNAL_SERVER_ERROR"
+// @Router /items/{item_id}/batches/{batch_id} [patch]
+func (h *StockHandler) UpdateBatchPurchaseDate(w http.ResponseWriter, r *http.Request) {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		apperrors.RespondWithError(w, r, apperrors.ErrUnsupportedMediaType)
+		return
+	}
+
+	itemID, err := uuid.Parse(chi.URLParam(r, "item_id"))
+	if err != nil {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest)
+		return
+	}
+	batchID, err := uuid.Parse(chi.URLParam(r, "batch_id"))
+	if err != nil {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest)
+		return
+	}
+	userID, ok := pkgJWT.GetUserIDFromContext(r.Context())
+	if !ok {
+		apperrors.RespondWithError(w, r, apperrors.ErrUnauthorized)
+		return
+	}
+
+	var request UpdateBatchPurchaseDateRequest
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(&request); err != nil {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest.WithInternal(err))
+		return
+	}
+	var extra json.RawMessage
+	if err := decoder.Decode(&extra); err != io.EOF {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest)
+		return
+	}
+
+	input, err := toUpdateBatchPurchaseDateInput(request, itemID, batchID)
+	if err != nil {
+		apperrors.RespondWithError(w, r, err)
+		return
+	}
+
+	batch, err := h.stockService.UpdateBatchPurchaseDate(r.Context(), userID, input)
+	if err != nil {
+		apperrors.RespondWithError(w, r, err)
+		return
+	}
+
+	httpresponse.WriteJSON(w, http.StatusOK, DataResponse[BatchResponse]{Data: toBatchResponse(*batch)})
+}
+
 // @Summary Consume or write off stock from a batch
 // @Description Creates a CONSUME or WRITE_OFF operation for the selected batch and returns the updated item, batch and operation.
 // @Description Send a positive quantity as a decimal string with up to three fractional digits. Retry the same request with the same Idempotency-Key to receive the saved result.

@@ -82,6 +82,32 @@ func (r *BatchRepository) GetByID(ctx context.Context, spaceID, itemID, batchID 
 	return toDomainBatch(&record)
 }
 
+func (r *BatchRepository) UpdatePurchaseDate(ctx context.Context, spaceID, itemID, batchID uuid.UUID, purchasedOn *domain.Date) (*domain.Batch, error) {
+	date, err := toDBDate(purchasedOn)
+	if err != nil {
+		return nil, err
+	}
+
+	query := `
+		update batches
+		set purchased_on = $1
+		where space_id = $2 and item_id = $3 and id = $4
+		returning ` + batchColumns
+	rows, err := r.getExecutor(ctx).Query(ctx, query, date, spaceID, itemID, batchID)
+	if err != nil {
+		return nil, apperrors.MapPgError(err, nil)
+	}
+
+	record, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[batchDB])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrBatchNotFound
+	}
+	if err != nil {
+		return nil, apperrors.MapPgError(err, nil)
+	}
+	return toDomainBatch(&record)
+}
+
 func (r *BatchRepository) ListByItem(ctx context.Context, spaceID, itemID uuid.UUID) ([]domain.Batch, error) {
 	query := `
 		select ` + batchColumns + `

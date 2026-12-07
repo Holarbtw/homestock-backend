@@ -39,6 +39,7 @@ type BatchRepository interface {
 	// GetTotalQuantity includes expired batches; the service checks item access and active state.
 	GetTotalQuantity(ctx context.Context, spaceID, itemID uuid.UUID) (quantity.Quantity, error)
 	Decrease(ctx context.Context, batch domain.Batch) (*domain.Batch, error)
+	UpdatePurchaseDate(ctx context.Context, spaceID, itemID, batchID uuid.UUID, purchasedOn *domain.Date) (*domain.Batch, error)
 }
 
 type StockOperationRepository interface {
@@ -81,4 +82,5 @@ type CatalogSearchService interface {
 type StockService interface {
 	Replenish(ctx context.Context, idempotencyKey string, input *AddBatchInput, userID uuid.UUID) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
 	Decrease(ctx context.Context, idempotencyKey string, input *DecreaseBatchInput, userID uuid.UUID) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
+	UpdateBatchPurchaseDate(ctx context.Context, userID uuid.UUID, input *UpdateBatchPurchaseDateInput) (*domain.Batch, error)
 }

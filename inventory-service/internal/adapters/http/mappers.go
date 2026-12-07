@@ -204,6 +204,24 @@ func toDecreaseBatchInput(req DecreaseBatchRequest, itemID, batchID uuid.UUID) (
 	}, nil
 }
 
+func toUpdateBatchPurchaseDateInput(req UpdateBatchPurchaseDateRequest, itemID, batchID uuid.UUID) (*ports.UpdateBatchPurchaseDateInput, error) {
+	value, err := decodeOptional[string](req.PurchasedOn)
+	if err != nil {
+		return nil, err
+	}
+
+	date, err := parseOptionalValue(value.Value, domain.ParseDate)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ports.UpdateBatchPurchaseDateInput{
+		ItemID:      itemID,
+		BatchID:     batchID,
+		PurchasedOn: ports.Optional[domain.Date]{Set: value.Set, Value: date},
+	}, nil
+}
+
 func toCreateItemInput(req CreateItemRequest) (*ports.CreateItemInput, error) {
 	minimum, minimumErr := parseOptionalValue(req.MinimumQuantity, pkgQuantity.ParseQuantity)
 	packageQuantity, packageErr := parseOptionalValue(req.PackageQuantity, pkgQuantity.ParseQuantity)

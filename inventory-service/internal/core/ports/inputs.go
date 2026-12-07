@@ -56,6 +56,12 @@ type AddBatchInput struct {
 	ExpiresOn   *domain.Date
 }
 
+type UpdateBatchPurchaseDateInput struct {
+	ItemID      uuid.UUID
+	BatchID     uuid.UUID
+	PurchasedOn Optional[domain.Date]
+}
+
 type DecreaseItemInput struct {
 	ItemID   uuid.UUID
 	Type     domain.StockOperationType
