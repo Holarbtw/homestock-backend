@@ -51,11 +51,11 @@ func validateItemBrand(brand string) (string, error) {
 	return trimmed, nil
 }
 
-func validateAddBatchInput(input *ports.AddBatchInput) error{
-	if input == nil{
+func validateAddBatchInput(input *ports.AddBatchInput) error {
+	if input == nil {
 		return apperrors.ErrInvalidRequest
 	}
-	if input.Quantity.Thousandths() == 0{
+	if input.Quantity.Thousandths() == 0 {
 		return domain.ErrInvalidBatchQuantity
 	}
 
@@ -65,6 +65,21 @@ func validateAddBatchInput(input *ports.AddBatchInput) error{
 	}
 
 	return validateOptionalDate(input.ExpiresOn)
+}
+
+func validateDecreaseItemInput(input *ports.DecreaseBatchInput) error {
+	if input == nil {
+		return apperrors.ErrInvalidRequest
+	}
+	switch input.Type {
+	case domain.Consume, domain.WriteOff:
+	default:
+		return domain.ErrInvalidDecreaseType
+	}
+	if input.Quantity.Thousandths() <= 0 {
+		return domain.ErrInvalidDecreaseQuantity
+	}
+	return nil
 }
 
 func appendFieldError(

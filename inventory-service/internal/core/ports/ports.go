@@ -70,14 +70,15 @@ type ItemService interface {
 	DeleteItem(ctx context.Context, userID, itemID uuid.UUID) error
 }
 
-type CatalogLookup interface{
+type CatalogLookup interface {
 	FindByGTIN(ctx context.Context, gtin string) (*domain.CatalogProduct, error)
 }
 
-type CatalogSearchService interface{
+type CatalogSearchService interface {
 	FindByGTIN(ctx context.Context, gtin string) (*domain.CatalogProduct, error)
 }
 
-type StockService interface{
+type StockService interface {
 	Replenish(ctx context.Context, idempotencyKey string, input *AddBatchInput, userID uuid.UUID) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
+	Decrease(ctx context.Context, idempotencyKey string, input *DecreaseBatchInput, userID uuid.UUID) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
 }

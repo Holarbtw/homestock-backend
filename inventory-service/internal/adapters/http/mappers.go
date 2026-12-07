@@ -9,6 +9,7 @@ import (
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/ports"
 	"github.com/Holarbtw/homestock-backend/pkg/apperrors"
 	pkgQuantity "github.com/Holarbtw/homestock-backend/pkg/quantity"
+	"github.com/google/uuid"
 )
 
 func toCatalogProductResponse(product *domain.CatalogProduct) CatalogProductResponse {
@@ -189,6 +190,20 @@ func toAddBatchInput(req AddBatchRequest) (*ports.AddBatchInput, error) {
 	}, nil
 }
 
+func toDecreaseBatchInput(req DecreaseBatchRequest, itemID, batchID uuid.UUID) (*ports.DecreaseBatchInput, error) {
+	amount, err := pkgQuantity.ParseQuantity(req.Quantity)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ports.DecreaseBatchInput{
+		ItemID:   itemID,
+		BatchID:  batchID,
+		Type:     domain.StockOperationType(req.Type),
+		Quantity: *amount,
+	}, nil
+}
+
 func toCreateItemInput(req CreateItemRequest) (*ports.CreateItemInput, error) {
 	minimum, minimumErr := parseOptionalValue(req.MinimumQuantity, pkgQuantity.ParseQuantity)
 	packageQuantity, packageErr := parseOptionalValue(req.PackageQuantity, pkgQuantity.ParseQuantity)
@@ -239,7 +254,7 @@ func parseOptionalValue[T any](value *string, parse func(string) (*T, error)) (*
 	return parse(*value)
 }
 
-func toUpdateItemInput(updateRequest UpdateItemRequest) (*ports.UpdateItemInput, error){
+func toUpdateItemInput(updateRequest UpdateItemRequest) (*ports.UpdateItemInput, error) {
 	name, err := decodeOptional[string](updateRequest.Name)
 	if err != nil {
 		return nil, err
@@ -261,8 +276,8 @@ func toUpdateItemInput(updateRequest UpdateItemRequest) (*ports.UpdateItemInput,
 	}
 	var quantity ports.Optional[pkgQuantity.Quantity]
 	quantity.Set = quantityString.Set
-	if quantityString.Set && quantityString.Value != nil{
-		parsed, err:= pkgQuantity.ParseQuantity(*quantityString.Value)
+	if quantityString.Set && quantityString.Value != nil {
+		parsed, err := pkgQuantity.ParseQuantity(*quantityString.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -270,20 +285,20 @@ func toUpdateItemInput(updateRequest UpdateItemRequest) (*ports.UpdateItemInput,
 	}
 
 	return &ports.UpdateItemInput{
-		Name: name,
-		Brand: brand,
-		Category: category,
+		Name:            name,
+		Brand:           brand,
+		Category:        category,
 		MinimumQuantity: quantity,
 	}, nil
 }
 
-func decodeOptional[T any](raw json.RawMessage) (ports.Optional[T], error){
-	if raw == nil{
+func decodeOptional[T any](raw json.RawMessage) (ports.Optional[T], error) {
+	if raw == nil {
 		return ports.Optional[T]{}, nil
 	}
 
 	var value *T
-	if err := json.Unmarshal(raw, &value); err != nil{
+	if err := json.Unmarshal(raw, &value); err != nil {
 		return ports.Optional[T]{}, apperrors.ErrInvalidRequest.WithInternal(err)
 	}
 

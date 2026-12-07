@@ -197,6 +197,21 @@ definitions:
       data:
         $ref: '#/definitions/http.StockChangeResponse'
     type: object
+  http.DecreaseBatchRequest:
+    properties:
+      quantity:
+        example: "100.000"
+        type: string
+      type:
+        enum:
+        - CONSUME
+        - WRITE_OFF
+        example: WRITE_OFF
+        type: string
+    required:
+    - quantity
+    - type
+    type: object
   http.ItemDetailsResponse:
     properties:
       batches:
@@ -845,6 +860,75 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: Replenish an inventory item
+      tags:
+      - Items
+  /items/{item_id}/batches/{batch_id}/operations:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Creates a CONSUME or WRITE_OFF operation for the selected batch and returns the updated item, batch and operation.
+        Send a positive quantity as a decimal string with up to three fractional digits. Retry the same request with the same Idempotency-Key to receive the saved result.
+      parameters:
+      - description: Item UUID
+        format: uuid
+        in: path
+        name: item_id
+        required: true
+        type: string
+      - description: Batch UUID
+        format: uuid
+        in: path
+        name: batch_id
+        required: true
+        type: string
+      - description: Client-generated request key, up to 200 bytes
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Operation type and quantity
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/http.DecreaseBatchRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/http.DataResponse-http_StockChangeResponse'
+        "400":
+          description: INVALID_REQUEST, INVALID_QUANTITY_FORMAT, QUANTITY_PRECISION_EXCEEDED,
+            QUANTITY_OUT_OF_RANGE, INVALID_DECREASE_TYPE, INVALID_DECREASE_QUANTITY,
+            INVALID_IDEMPOTENCY_KEY
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+        "401":
+          description: UNAUTHORIZED, INVALID_TOKEN
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+        "404":
+          description: ITEM_NOT_FOUND, BATCH_NOT_FOUND, SPACE_NOT_FOUND
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+        "409":
+          description: INSUFFICIENT_STOCK, IDEMPOTENCY_KEY_CONFLICT
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+        "415":
+          description: UNSUPPORTED_MEDIA_TYPE
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+        "500":
+          description: INTERNAL_SERVER_ERROR
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+      security:
+      - ApiKeyAuth: []
+      summary: Consume or write off stock from a batch
       tags:
       - Items
 securityDefinitions:

@@ -14,14 +14,14 @@ type CatalogSearchService struct {
 	catalogSearcher ports.CatalogLookup
 }
 
-func NewCatalogSearchService(catalogSearcher ports.CatalogLookup) *CatalogSearchService{
+func NewCatalogSearchService(catalogSearcher ports.CatalogLookup) *CatalogSearchService {
 	return &CatalogSearchService{
 		catalogSearcher: catalogSearcher,
 	}
 }
 
-func (s *CatalogSearchService) FindByGTIN(ctx context.Context, gtin string) (*domain.CatalogProduct, error){
-	timeoutCtx, cancel := context.WithTimeout(ctx, time.Second * catalogSearchTimeoutSeconds)
+func (s *CatalogSearchService) FindByGTIN(ctx context.Context, gtin string) (*domain.CatalogProduct, error) {
+	timeoutCtx, cancel := context.WithTimeout(ctx, time.Second*catalogSearchTimeoutSeconds)
 	defer cancel()
 
 	product, err := s.catalogSearcher.FindByGTIN(timeoutCtx, gtin)

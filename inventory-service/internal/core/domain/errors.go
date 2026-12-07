@@ -116,19 +116,33 @@ var (
 		Msg:        "Catalog item not found",
 	}
 	ErrCatalogUnavailable = &apperrors.CustomError{
-		Code: "CATALOG_SERVICE_UNAVAILABLE",
+		Code:       "CATALOG_SERVICE_UNAVAILABLE",
 		StatusCode: http.StatusServiceUnavailable,
-		Msg: "Catalog service is unavailable",
+		Msg:        "Catalog service is unavailable",
 	}
 	ErrCatalogTimeout = &apperrors.CustomError{
-		Code: "CATALOG_SERVICE_TIMEOUT",
+		Code:       "CATALOG_SERVICE_TIMEOUT",
 		StatusCode: http.StatusGatewayTimeout,
-		Msg: "Catalog lookup timed out",
+		Msg:        "Catalog lookup timed out",
 	}
 	ErrInvalidAddBatch = &apperrors.CustomError{
 		Code:       "INVALID_ADD_BATCH",
 		StatusCode: http.StatusBadRequest,
 		Msg:        "Invalid batch creation data",
 	}
+	ErrInvalidDecreaseType = &apperrors.CustomError{
+		Code:       "INVALID_DECREASE_TYPE",
+		StatusCode: http.StatusBadRequest,
+		Msg:        "Operation type must be CONSUME or WRITE_OFF",
+	}
+	ErrInvalidDecreaseQuantity = &apperrors.CustomError{
+		Code:       "INVALID_DECREASE_QUANTITY",
+		StatusCode: http.StatusBadRequest,
+		Msg:        "Decrease quantity must be greater than zero",
+	}
+	ErrInsufficientStock = &apperrors.CustomError{
+		Code:       "INSUFFICIENT_STOCK",
+		StatusCode: http.StatusConflict,
+		Msg:        "Requested quantity exceeds available stock",
+	}
 )
-

@@ -242,20 +242,20 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 
 	var parsed *CreateItemRequest
 	err = json.NewDecoder(r.Body).Decode(&parsed)
-	if err != nil || parsed == nil{
+	if err != nil || parsed == nil {
 		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest.WithInternal(err))
 		return
 	}
 
 	input, err := toCreateItemInput(*parsed)
-	if err != nil{
+	if err != nil {
 		apperrors.RespondWithError(w, r, err)
 		return
 	}
 	stock, batches, operation, err := h.itemService.CreateItem(r.Context(), userID, idempotencyKey, input)
 	if err != nil {
 		apperrors.RespondWithError(w, r, err)
-		return 
+		return
 	}
 
 	response := toCreateItemResponse(stock, batches, operation)

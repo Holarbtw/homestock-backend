@@ -178,7 +178,7 @@ func (s *ItemService) CreateItem(
 			return err
 		}
 
-		if result != nil{
+		if result != nil {
 			decodedItem, decodedBatches, decodedStockOperation, err := decodeItemResult(result.Data)
 			if err != nil {
 				return err

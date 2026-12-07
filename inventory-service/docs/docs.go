@@ -498,6 +498,104 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/items/{item_id}/batches/{batch_id}/operations": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Creates a CONSUME or WRITE_OFF operation for the selected batch and returns the updated item, batch and operation.\nSend a positive quantity as a decimal string with up to three fractional digits. Retry the same request with the same Idempotency-Key to receive the saved result.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Items"
+                ],
+                "summary": "Consume or write off stock from a batch",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Item UUID",
+                        "name": "item_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Batch UUID",
+                        "name": "batch_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Client-generated request key, up to 200 bytes",
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "Operation type and quantity",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/http.DecreaseBatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/http.DataResponse-http_StockChangeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "INVALID_REQUEST, INVALID_QUANTITY_FORMAT, QUANTITY_PRECISION_EXCEEDED, QUANTITY_OUT_OF_RANGE, INVALID_DECREASE_TYPE, INVALID_DECREASE_QUANTITY, INVALID_IDEMPOTENCY_KEY",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHORIZED, INVALID_TOKEN",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    },
+                    "404": {
+                        "description": "ITEM_NOT_FOUND, BATCH_NOT_FOUND, SPACE_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    },
+                    "409": {
+                        "description": "INSUFFICIENT_STOCK, IDEMPOTENCY_KEY_CONFLICT",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    },
+                    "415": {
+                        "description": "UNSUPPORTED_MEDIA_TYPE",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    },
+                    "500": {
+                        "description": "INTERNAL_SERVER_ERROR",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -768,6 +866,27 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/http.StockChangeResponse"
+                }
+            }
+        },
+        "http.DecreaseBatchRequest": {
+            "type": "object",
+            "required": [
+                "quantity",
+                "type"
+            ],
+            "properties": {
+                "quantity": {
+                    "type": "string",
+                    "example": "100.000"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "CONSUME",
+                        "WRITE_OFF"
+                    ],
+                    "example": "WRITE_OFF"
                 }
             }
         },
