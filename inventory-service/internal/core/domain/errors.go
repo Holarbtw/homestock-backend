@@ -145,4 +145,9 @@ var (
 		StatusCode: http.StatusConflict,
 		Msg:        "Requested quantity exceeds available stock",
 	}
+	ErrInsufficientFreshStock = &apperrors.CustomError{
+		Code:       "INSUFFICIENT_FRESH_STOCK",
+		StatusCode: http.StatusConflict,
+		Msg:        "Requested quantity exceeds available fresh stock",
+	}
 )

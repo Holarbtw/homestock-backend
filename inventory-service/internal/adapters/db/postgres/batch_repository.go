@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/domain"
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/ports"
@@ -12,6 +13,7 @@ import (
 	"github.com/Holarbtw/homestock-backend/pkg/quantity"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -115,7 +117,24 @@ func (r *BatchRepository) ListByItem(ctx context.Context, spaceID, itemID uuid.U
 		where space_id = $1 and item_id = $2
 		order by added_at desc, id desc
 	`
-	rows, err := r.getExecutor(ctx).Query(ctx, query, spaceID, itemID)
+	return r.listBatches(ctx, query, spaceID, itemID)
+}
+
+func (r *BatchRepository) ListForFEFO(ctx context.Context, spaceID, itemID uuid.UUID, now time.Time, includeExpired bool) ([]domain.Batch, error) {
+	query := `
+		select ` + batchColumns + `
+		from batches
+		where space_id = $1 and item_id = $2
+		  and remaining_quantity > 0
+		  and ($4 or expires_on > $3::date or expires_on is null)
+		order by expires_on asc nulls last, added_at asc, id asc
+	`
+	today := pgtype.Date{Time: now.UTC(), Valid: true}
+	return r.listBatches(ctx, query, spaceID, itemID, today, includeExpired)
+}
+
+func (r *BatchRepository) listBatches(ctx context.Context, query string, args ...any) ([]domain.Batch, error) {
+	rows, err := r.getExecutor(ctx).Query(ctx, query, args...)
 	if err != nil {
 		return nil, apperrors.MapPgError(err, nil)
 	}
@@ -157,22 +176,54 @@ func (r *BatchRepository) GetTotalQuantity(ctx context.Context, spaceID, itemID 
 	return *total, nil
 }
 
-func (r *BatchRepository) Decrease(ctx context.Context, batch domain.Batch) (*domain.Batch, error) {
+func (r *BatchRepository) Decrease(ctx context.Context, batches []domain.Batch, spaceID, itemID uuid.UUID) ([]domain.Batch, error) {
 	query := `
-		update batches
-		set remaining_quantity = $1
-		where space_id = $2 and id = $3 and item_id = $4
-		returning ` + batchColumns
-
-	rows, err := r.getExecutor(ctx).Query(ctx, query, batch.RemainingQuantity.String(), batch.SpaceID, batch.ID, batch.ItemID)
-	if err != nil {
-		return nil, apperrors.MapPgError(err, batchConstraintMap)
+			update batches as b
+			set remaining_quantity = changes.remaining_quantity::numeric
+			from unnest($3::uuid[], $4::text[]) as changes(batch_id, remaining_quantity)
+			where b.space_id = $1
+			and b.item_id = $2
+			and b.id = changes.batch_id
+			returning b.id, b.space_id, b.item_id,
+					b.remaining_quantity::text as remaining_quantity,
+					b.purchased_on, b.added_at, b.expires_on`
+	if len(batches) == 0{
+		return nil, apperrors.ErrInternalServer.WithInternal(
+			errors.New("decreasing batches requires batches to update"),
+		)
 	}
 
-	created, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[batchDB])
-	if err != nil {
-		return nil, apperrors.MapPgError(err, batchConstraintMap)
+	batchIDs := make([]uuid.UUID, 0, len(batches))
+	quantities := make([]string, 0, len(batches))
+
+	for _, b := range batches {
+		batchIDs = append(batchIDs, b.ID)
+		quantities = append(quantities, b.RemainingQuantity.String())
 	}
 
-	return toDomainBatch(&created)
+	rows, err := r.getExecutor(ctx).Query(ctx, query, spaceID, itemID, batchIDs, quantities)
+	if err != nil {
+		return nil, apperrors.MapPgError(err, nil)
+	}
+
+	records, err := pgx.CollectRows(rows, pgx.RowToStructByName[batchDB])
+	if err != nil {
+		return nil, apperrors.MapPgError(err, nil)
+	}
+
+	if len(records) != len(batches){
+		return nil, apperrors.ErrInternalServer.WithInternal(
+			fmt.Errorf("expected to update: %d batches, updated: %d", len(batches), len(records)),
+		)
+	}
+
+	b := make([]domain.Batch, 0, len(records))
+	for i := range records {
+		batch, err := toDomainBatch(&records[i])
+		if err != nil {
+			return nil, err
+		}
+		b = append(b, *batch)
+	}
+	return b, nil
 }

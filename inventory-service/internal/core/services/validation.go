@@ -67,7 +67,7 @@ func validateAddBatchInput(input *ports.AddBatchInput) error {
 	return validateOptionalDate(input.ExpiresOn)
 }
 
-func validateDecreaseItemInput(input *ports.DecreaseBatchInput) error {
+func validateDecreaseBatchInput(input *ports.DecreaseBatchInput) error {
 	if input == nil {
 		return apperrors.ErrInvalidRequest
 	}
@@ -80,6 +80,18 @@ func validateDecreaseItemInput(input *ports.DecreaseBatchInput) error {
 		return domain.ErrInvalidDecreaseQuantity
 	}
 	return nil
+}
+
+func validateDecreaseItemInput(input *ports.DecreaseItemInput) error {
+	if input == nil {
+		return apperrors.ErrInvalidRequest
+	}
+
+	return validateDecreaseBatchInput(&ports.DecreaseBatchInput{
+		ItemID:   input.ItemID,
+		Type:     input.Type,
+		Quantity: input.Quantity,
+	})
 }
 
 func appendFieldError(
