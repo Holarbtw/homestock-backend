@@ -190,6 +190,19 @@ func toAddBatchInput(req AddBatchRequest) (*ports.AddBatchInput, error) {
 	}, nil
 }
 
+func toDecreaseItemInput(req DecreaseItemRequest, itemID uuid.UUID) (*ports.DecreaseItemInput, error) {
+	amount, err := pkgQuantity.ParseQuantity(req.Quantity)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ports.DecreaseItemInput{
+		ItemID:   itemID,
+		Type:     domain.StockOperationType(req.Type),
+		Quantity: *amount,
+	}, nil
+}
+
 func toDecreaseBatchInput(req DecreaseBatchRequest, itemID, batchID uuid.UUID) (*ports.DecreaseBatchInput, error) {
 	amount, err := pkgQuantity.ParseQuantity(req.Quantity)
 	if err != nil {

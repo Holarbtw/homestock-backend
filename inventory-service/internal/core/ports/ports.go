@@ -3,6 +3,7 @@ package ports
 import (
 	"context"
 	"crypto/sha256"
+	"time"
 
 	"github.com/Holarbtw/homestock-backend/inventory-service/internal/core/domain"
 	"github.com/Holarbtw/homestock-backend/pkg/quantity"
@@ -36,9 +37,11 @@ type BatchRepository interface {
 	Create(ctx context.Context, batch domain.Batch) (*domain.Batch, error)
 	GetByID(ctx context.Context, spaceID, itemID, batchID uuid.UUID) (*domain.Batch, error)
 	ListByItem(ctx context.Context, spaceID, itemID uuid.UUID) ([]domain.Batch, error)
+	// ListForFEFO returns batches with positive remaining quantity ordered by expiry, with undated batches last.
+	ListForFEFO(ctx context.Context, spaceID, itemID uuid.UUID, now time.Time, includeExpired bool) ([]domain.Batch, error)
 	// GetTotalQuantity includes expired batches; the service checks item access and active state.
 	GetTotalQuantity(ctx context.Context, spaceID, itemID uuid.UUID) (quantity.Quantity, error)
-	Decrease(ctx context.Context, batch domain.Batch) (*domain.Batch, error)
+	Decrease(ctx context.Context, batches []domain.Batch, spaceID, itemID uuid.UUID) ([]domain.Batch, error) 
 	UpdatePurchaseDate(ctx context.Context, spaceID, itemID, batchID uuid.UUID, purchasedOn *domain.Date) (*domain.Batch, error)
 }
 
@@ -83,4 +86,6 @@ type StockService interface {
 	Replenish(ctx context.Context, idempotencyKey string, input *AddBatchInput, userID uuid.UUID) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
 	Decrease(ctx context.Context, idempotencyKey string, input *DecreaseBatchInput, userID uuid.UUID) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
 	UpdateBatchPurchaseDate(ctx context.Context, userID uuid.UUID, input *UpdateBatchPurchaseDateInput) (*domain.Batch, error)
+
+	DecreaseItem(ctx context.Context, idempotencyKey string, userID uuid.UUID, input *DecreaseItemInput) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
 }

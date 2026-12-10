@@ -92,7 +92,7 @@ func run() error {
 	stockRepo := postgres.NewStockOperationRepository(pool)
 
 	itemService := services.NewItemService(txManager, itemRepo, spaceRepo, batchRepo, idempotencyRepo, stockRepo)
-	stockService := services.NewStockService(txManager, itemRepo, spaceRepo, batchRepo, idempotencyRepo, stockRepo)
+	stockService := services.NewStockService(txManager, itemRepo, spaceRepo, batchRepo, idempotencyRepo, stockRepo, time.Now)
 	jwtVerifier := pkgJWT.NewTokenVerifier(cfg.JWT.Secret)
 	itemHandler := httpAdapter.NewItemHandler(itemService)
 	stockHandler := httpAdapter.NewStockHandler(stockService)
