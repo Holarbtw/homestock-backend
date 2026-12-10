@@ -171,6 +171,83 @@ func (h *StockHandler) UpdateBatchPurchaseDate(w http.ResponseWriter, r *http.Re
 	httpresponse.WriteJSON(w, http.StatusOK, DataResponse[BatchResponse]{Data: toBatchResponse(*batch)})
 }
 
+// @Summary Consume or write off stock from an item
+// @Description Creates a CONSUME or WRITE_OFF operation in earliest-expiry order and returns the updated item, affected batches and operation.
+// @Description CONSUME excludes batches that expire today in UTC or earlier. WRITE_OFF includes them. Batches without an expiry date are used last.
+// @Description Send a positive quantity as a decimal string with up to three fractional digits. Retry the same request with the same Idempotency-Key to receive the saved result.
+// @Tags Items
+// @Security ApiKeyAuth
+// @Accept json
+// @Produce json
+// @Param item_id path string true "Item UUID" format(uuid)
+// @Param Idempotency-Key header string true "Client-generated request key, up to 200 bytes"
+// @Param input body DecreaseItemRequest true "Operation type and quantity"
+// @Success 201 {object} DataResponse[StockChangeResponse]
+// @Failure 400 {object} apperrors.CustomError "INVALID_REQUEST, INVALID_QUANTITY_FORMAT, QUANTITY_PRECISION_EXCEEDED, QUANTITY_OUT_OF_RANGE, INVALID_DECREASE_TYPE, INVALID_DECREASE_QUANTITY, INVALID_IDEMPOTENCY_KEY"
+// @Failure 401 {object} apperrors.CustomError "UNAUTHORIZED, INVALID_TOKEN"
+// @Failure 404 {object} apperrors.CustomError "ITEM_NOT_FOUND, SPACE_NOT_FOUND"
+// @Failure 409 {object} apperrors.CustomError "INSUFFICIENT_STOCK, INSUFFICIENT_FRESH_STOCK, IDEMPOTENCY_KEY_CONFLICT"
+// @Failure 415 {object} apperrors.CustomError "UNSUPPORTED_MEDIA_TYPE"
+// @Failure 500 {object} apperrors.CustomError "INTERNAL_SERVER_ERROR"
+// @Router /items/{item_id}/operations [post]
+func (h *StockHandler) DecreaseItem(w http.ResponseWriter, r *http.Request) {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		apperrors.RespondWithError(w, r, apperrors.ErrUnsupportedMediaType)
+		return
+	}
+
+	itemID, err := uuid.Parse(chi.URLParam(r, "item_id"))
+	if err != nil {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest)
+		return
+	}
+	userID, ok := pkgJWT.GetUserIDFromContext(r.Context())
+	if !ok {
+		apperrors.RespondWithError(w, r, apperrors.ErrUnauthorized)
+		return
+	}
+	idempotencyKey := r.Header.Get("Idempotency-Key")
+
+	var request *DecreaseItemRequest
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(&request); err != nil {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest.WithInternal(err))
+		return
+	}
+	if request == nil {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest)
+		return
+	}
+
+	var extra json.RawMessage
+	if err := decoder.Decode(&extra); err != io.EOF {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest)
+		return
+	}
+
+	input, err := toDecreaseItemInput(*request, itemID)
+	if err != nil {
+		apperrors.RespondWithError(w, r, err)
+		return
+	}
+
+	stock, batches, operation, err := h.stockService.DecreaseItem(r.Context(), idempotencyKey, userID, input)
+	if err != nil {
+		apperrors.RespondWithError(w, r, err)
+		return
+	}
+	if stock == nil || operation == nil {
+		err := apperrors.ErrInternalServer.WithInternal(errors.New("item decrease result is missing the item or stock operation"))
+		apperrors.RespondWithError(w, r, err)
+		return
+	}
+
+	httpresponse.WriteJSON(w, http.StatusCreated, DataResponse[StockChangeResponse]{
+		Data: toStockChangeResponse(stock, batches, *operation),
+	})
+}
+
 // @Summary Consume or write off stock from a batch
 // @Description Creates a CONSUME or WRITE_OFF operation for the selected batch and returns the updated item, batch and operation.
 // @Description Send a positive quantity as a decimal string with up to three fractional digits. Retry the same request with the same Idempotency-Key to receive the saved result.
