@@ -64,3 +64,9 @@ type stockOperationDB struct {
 	Quantity    string    `db:"quantity"`
 	OccurredAt  time.Time `db:"occurred_at"`
 }
+
+type stockOperationHistoryRowDB struct {
+	stockOperationDB
+	BatchID      *uuid.UUID `db:"batch_id"`
+	LineQuantity *string    `db:"line_quantity"`
+}

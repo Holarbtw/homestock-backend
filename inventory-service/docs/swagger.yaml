@@ -318,6 +318,15 @@ definitions:
       meta:
         $ref: '#/definitions/http.PaginationMeta'
     type: object
+  http.PaginatedResponse-array_http_StockOperationResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/http.StockOperationResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/http.PaginationMeta'
+    type: object
   http.PaginationMeta:
     properties:
       has_more:
@@ -1027,6 +1036,57 @@ paths:
       tags:
       - Items
   /items/{item_id}/operations:
+    get:
+      description: |-
+        Returns a page of stock operations for an active item, newest first. Each operation includes all its batch lines.
+        Use meta.next_offset for the next page. On the last page, meta.has_more is false and meta.next_offset is null.
+      parameters:
+      - description: Item UUID
+        format: uuid
+        in: path
+        name: item_id
+        required: true
+        type: string
+      - default: 20
+        description: Page size. Values above 100 are capped at 100
+        in: query
+        minimum: 1
+        name: limit
+        type: integer
+      - default: 0
+        description: Number of operations to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.PaginatedResponse-array_http_StockOperationResponse'
+        "400":
+          description: INVALID_REQUEST
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+        "401":
+          description: UNAUTHORIZED, INVALID_TOKEN
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+        "404":
+          description: ITEM_NOT_FOUND, SPACE_NOT_FOUND
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+        "500":
+          description: INTERNAL_SERVER_ERROR
+          schema:
+            $ref: '#/definitions/apperrors.CustomError'
+      security:
+      - ApiKeyAuth: []
+      summary: List operations for an inventory item
+      tags:
+      - Items
     post:
       consumes:
       - application/json

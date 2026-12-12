@@ -25,6 +25,53 @@ func NewStockHandler(stockService ports.StockService) *StockHandler {
 	}
 }
 
+// @Summary List operations for an inventory item
+// @Description Returns a page of stock operations for an active item, newest first. Each operation includes all its batch lines.
+// @Description Use meta.next_offset for the next page. On the last page, meta.has_more is false and meta.next_offset is null.
+// @Tags Items
+// @Security ApiKeyAuth
+// @Produce json
+// @Param item_id path string true "Item UUID" format(uuid)
+// @Param limit query int false "Page size. Values above 100 are capped at 100" default(20) minimum(1)
+// @Param offset query int false "Number of operations to skip" default(0) minimum(0)
+// @Success 200 {object} PaginatedResponse[[]StockOperationResponse]
+// @Failure 400 {object} apperrors.CustomError "INVALID_REQUEST"
+// @Failure 401 {object} apperrors.CustomError "UNAUTHORIZED, INVALID_TOKEN"
+// @Failure 404 {object} apperrors.CustomError "ITEM_NOT_FOUND, SPACE_NOT_FOUND"
+// @Failure 500 {object} apperrors.CustomError "INTERNAL_SERVER_ERROR"
+// @Router /items/{item_id}/operations [get]
+func (h *StockHandler) ListItemOperations(w http.ResponseWriter, r *http.Request) {
+	userID, ok := pkgJWT.GetUserIDFromContext(r.Context())
+	if !ok {
+		apperrors.RespondWithError(w, r, apperrors.ErrUnauthorized)
+		return
+	}
+
+	itemID, err := uuid.Parse(chi.URLParam(r, "item_id"))
+	if err != nil {
+		apperrors.RespondWithError(w, r, apperrors.ErrInvalidRequest)
+		return
+	}
+	limit, offset, err := parsePagination(r.URL.RawQuery)
+	if err != nil {
+		apperrors.RespondWithError(w, r, err)
+		return
+	}
+
+	operations, err := h.stockService.ListItemOperations(r.Context(), userID, itemID, limit+1, offset)
+	if err != nil {
+		apperrors.RespondWithError(w, r, err)
+		return
+	}
+
+	operations, meta := paginate(operations, limit, offset)
+	data := make([]StockOperationResponse, len(operations))
+	for i, operation := range operations {
+		data[i] = toStockOperationResponse(operation)
+	}
+	httpresponse.WriteJSON(w, http.StatusOK, PaginatedResponse[[]StockOperationResponse]{Data: data, Meta: meta})
+}
+
 // @Summary Replenish an inventory item
 // @Description Adds a batch to an active item and returns the updated item, the new batch and its REPLENISH operation.
 // @Description Send a positive quantity as a decimal string with up to three fractional digits. The optional purchased_on and expires_on fields use YYYY-MM-DD. The purchase date must be today or earlier.

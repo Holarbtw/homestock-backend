@@ -49,6 +49,8 @@ type StockOperationRepository interface {
 	// CreateReplenishment records a newly created batch and its initial quantity in the caller's transaction.
 	CreateReplenishment(ctx context.Context, batch *domain.Batch, actorUserID uuid.UUID) (*domain.StockOperation, error)
 	Create(ctx context.Context, operation *domain.StockOperation) (*domain.StockOperation, error)
+	// ListByItem paginates operations and includes all lines for each returned operation.
+	ListByItem(ctx context.Context, spaceID, itemID uuid.UUID, limit, offset int) ([]domain.StockOperation, error)
 }
 
 type IdempotencyRepository interface {
@@ -83,6 +85,7 @@ type CatalogSearchService interface {
 }
 
 type StockService interface {
+	ListItemOperations(ctx context.Context, userID, itemID uuid.UUID, limit, offset int) ([]domain.StockOperation, error)
 	Replenish(ctx context.Context, idempotencyKey string, input *AddBatchInput, userID uuid.UUID) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
 	Decrease(ctx context.Context, idempotencyKey string, input *DecreaseBatchInput, userID uuid.UUID) (stock *domain.ItemStock, batches []domain.Batch, operation *domain.StockOperation, err error)
 	UpdateBatchPurchaseDate(ctx context.Context, userID uuid.UUID, input *UpdateBatchPurchaseDateInput) (*domain.Batch, error)

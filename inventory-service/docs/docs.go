@@ -683,6 +683,79 @@ const docTemplate = `{
             }
         },
         "/items/{item_id}/operations": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Returns a page of stock operations for an active item, newest first. Each operation includes all its batch lines.\nUse meta.next_offset for the next page. On the last page, meta.has_more is false and meta.next_offset is null.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Items"
+                ],
+                "summary": "List operations for an inventory item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Item UUID",
+                        "name": "item_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Page size. Values above 100 are capped at 100",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Number of operations to skip",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/http.PaginatedResponse-array_http_StockOperationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "INVALID_REQUEST",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHORIZED, INVALID_TOKEN",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    },
+                    "404": {
+                        "description": "ITEM_NOT_FOUND, SPACE_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    },
+                    "500": {
+                        "description": "INTERNAL_SERVER_ERROR",
+                        "schema": {
+                            "$ref": "#/definitions/apperrors.CustomError"
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -1204,6 +1277,20 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/http.ItemResponse"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/http.PaginationMeta"
+                }
+            }
+        },
+        "http.PaginatedResponse-array_http_StockOperationResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/http.StockOperationResponse"
                     }
                 },
                 "meta": {
