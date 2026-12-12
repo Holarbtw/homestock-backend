@@ -41,6 +41,22 @@ func NewStockService(
 	}
 }
 
+func (s *StockService) ListItemOperations(ctx context.Context, userID, itemID uuid.UUID, limit, offset int) ([]domain.StockOperation, error) {
+	if limit <= 0 || offset < 0 {
+		return nil, apperrors.ErrInvalidRequest
+	}
+
+	space, err := s.spaceRepo.GetByOwnerUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.itemRepo.GetByID(ctx, space.ID, itemID); err != nil {
+		return nil, err
+	}
+
+	return s.stockRepo.ListByItem(ctx, space.ID, itemID, limit, offset)
+}
+
 func (s *StockService) UpdateBatchPurchaseDate(
 	ctx context.Context,
 	userID uuid.UUID,

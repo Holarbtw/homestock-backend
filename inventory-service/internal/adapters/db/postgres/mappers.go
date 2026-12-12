@@ -275,3 +275,29 @@ func toDomainStockOperation(record *stockOperationDB) (*domain.StockOperation, e
 		OccurredAt:  record.OccurredAt,
 	}, nil
 }
+
+func toDomainStockOperationLine(record *stockOperationHistoryRowDB) (*domain.StockOperationLine, error) {
+	if record.BatchID == nil {
+		return nil, nil
+	}
+	if record.LineQuantity == nil {
+		return nil, apperrors.ErrInternalServer.WithInternal(
+			fmt.Errorf("stock operation %s line for batch %s is missing quantity", record.ID, *record.BatchID),
+		)
+	}
+
+	amount, err := quantity.ParseQuantity(*record.LineQuantity)
+	if err != nil {
+		return nil, apperrors.ErrInternalServer.WithInternal(
+			fmt.Errorf("parse quantity for operation %s line for batch %s: %w", record.ID, *record.BatchID, err),
+		)
+	}
+
+	return &domain.StockOperationLine{
+		SpaceID:     record.SpaceID,
+		OperationID: record.ID,
+		ItemID:      record.ItemID,
+		BatchID:     *record.BatchID,
+		Quantity:    *amount,
+	}, nil
+}

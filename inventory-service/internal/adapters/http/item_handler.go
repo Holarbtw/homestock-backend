@@ -196,12 +196,7 @@ func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	meta := PaginationMeta{Limit: limit, Offset: offset, HasMore: len(items) > limit}
-	if meta.HasMore {
-		items = items[:limit]
-		nextOffset := offset + limit
-		meta.NextOffset = &nextOffset
-	}
+	items, meta := paginate(items, limit, offset)
 
 	data := make([]ItemResponse, len(items))
 	for i := range items {
@@ -289,4 +284,14 @@ func parsePagination(rawQuery string) (limit, offset int, err error) {
 	}
 
 	return limit, offset, nil
+}
+
+func paginate[T any](items []T, limit, offset int) ([]T, PaginationMeta) {
+	meta := PaginationMeta{Limit: limit, Offset: offset, HasMore: len(items) > limit}
+	if meta.HasMore {
+		items = items[:limit]
+		nextOffset := offset + limit
+		meta.NextOffset = &nextOffset
+	}
+	return items, meta
 }

@@ -28,6 +28,55 @@ func NewStockOperationRepository(pool *pgxpool.Pool) *StockOperationRepository {
 	return &StockOperationRepository{pool: pool}
 }
 
+func (r *StockOperationRepository) ListByItem(ctx context.Context, spaceID, itemID uuid.UUID, limit, offset int) ([]domain.StockOperation, error) {
+	const query = `
+		with page as (
+			select id, space_id, item_id, actor_user_id, type,
+				quantity::text as quantity, occurred_at
+			from stock_operations
+			where space_id = $1 and item_id = $2
+			order by occurred_at desc, id asc
+			limit $3 offset $4
+		)
+		select p.*, l.batch_id, l.quantity::text as line_quantity
+		from page p
+		left join stock_operation_lines l
+			on l.operation_id = p.id and l.space_id = p.space_id and l.item_id = p.item_id
+		order by p.occurred_at desc, p.id asc, l.batch_id asc
+	`
+	rows, err := pkgPostgres.GetExecutor(ctx, r.pool).Query(ctx, query, spaceID, itemID, limit, offset)
+	if err != nil {
+		return nil, apperrors.MapPgError(err, nil)
+	}
+
+	records, err := pgx.CollectRows(rows, pgx.RowToStructByName[stockOperationHistoryRowDB])
+	if err != nil {
+		return nil, apperrors.MapPgError(err, nil)
+	}
+
+	operations := make([]domain.StockOperation, 0)
+	for i := range records {
+		record := &records[i]
+		if len(operations) == 0 || operations[len(operations)-1].ID != record.ID {
+			operation, err := toDomainStockOperation(&record.stockOperationDB)
+			if err != nil {
+				return nil, err
+			}
+			operations = append(operations, *operation)
+		}
+
+		line, err := toDomainStockOperationLine(record)
+		if err != nil {
+			return nil, err
+		}
+		if line != nil {
+			operation := &operations[len(operations)-1]
+			operation.Lines = append(operation.Lines, *line)
+		}
+	}
+	return operations, nil
+}
+
 func (r *StockOperationRepository) Create(ctx context.Context, operation *domain.StockOperation) (*domain.StockOperation, error) {
 	if operation == nil {
 		return nil, apperrors.ErrInternalServer.WithInternal(

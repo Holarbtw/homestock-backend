@@ -38,6 +38,7 @@ func NewRouter(
 		r.Get("/items/{item_id}", itemHandler.GetItem)
 		r.Patch("/items/{item_id}", itemHandler.UpdateItem)
 		r.Delete("/items/{item_id}", itemHandler.DeleteItem)
+		r.Get("/items/{item_id}/operations", stockHandler.ListItemOperations)
 		r.Post("/items/{item_id}/operations", stockHandler.DecreaseItem)
 		r.Post("/items/{item_id}/batches", stockHandler.Replenish)
 		r.Patch("/items/{item_id}/batches/{batch_id}", stockHandler.UpdateBatchPurchaseDate)
